@@ -19,7 +19,216 @@ import GoogleMobileAds
     func setPreferredIOBufferDuration(_ duration: TimeInterval) throws {}
 }
 
+private actor ImportGate {
+    private var waiting: CheckedContinuation<Void, Never>?
+    private var started: CheckedContinuation<Void, Never>?
+
+    func block() async {
+        await withCheckedContinuation { continuation in
+            waiting = continuation
+            started?.resume()
+            started = nil
+        }
+    }
+
+    func waitUntilBlocked() async {
+        if waiting != nil { return }
+        await withCheckedContinuation { started = $0 }
+    }
+
+    func release() {
+        waiting?.resume()
+        waiting = nil
+    }
+}
+
 @MainActor final class ReliabilityTests: XCTestCase {
+    private func importFixture(at source: URL, channels: AVAudioChannelCount = 1) throws {
+        let rate = 22050.0
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!
+        let file = try AVAudioFile(forWriting: source, settings: format.settings)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * 18))!
+        buffer.frameLength = buffer.frameCapacity
+        for channel in 0..<Int(channels) {
+            for index in 0..<Int(buffer.frameLength) {
+                buffer.floatChannelData![channel][index] = Float(0.2 * sin(2 * .pi * 440 * Double(index) / rate))
+            }
+        }
+        try file.write(from: buffer)
+    }
+
+    func testImportedWavIsPreservedAnalyzedAndReopened() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("Choir rehearsal.wav")
+        try importFixture(at: source, channels: 2)
+        let original = try Data(contentsOf: source)
+        let recordings = directory.appendingPathComponent("Recordings")
+        let manager = RecordingManager(session: AudioSessionCoordinator(driver: SessionDouble()), directory: recordings)
+        while manager.loading { try await Task.sleep(for: .milliseconds(10)) }
+        let imported = await manager.importRecording(from: source)
+        let item = try XCTUnwrap(imported)
+        XCTAssertEqual(item.name, "Choir rehearsal")
+        XCTAssertEqual(item.fileExtension, "wav")
+        XCTAssertEqual(item.duration, 18, accuracy: 0.01)
+        XCTAssertEqual(try Data(contentsOf: manager.url(item)), original)
+        XCTAssertEqual(try Data(contentsOf: source), original)
+        XCTAssertEqual(try RecordingStore(directory: recordings).load(), [item])
+        let result = try await Task.detached {
+            try RecordingAnalysisStore(source: recordings.appendingPathComponent(item.filename)).resolve(a4: 440) { _ in }
+        }.value
+        XCTAssertEqual(result.valid, 2)
+        let reopened = RecordingManager(session: AudioSessionCoordinator(driver: SessionDouble()), directory: recordings)
+        while reopened.loading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(reopened.recordings, [item])
+        manager.delete(item)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: manager.url(item).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: RecordingAnalysisStore(source: manager.url(item)).cache.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    func testImportedM4APreservesOriginalEncoding() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("Voice memo.m4a")
+        do {
+            let file = try AVAudioFile(forWriting: source, settings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100,
+                AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128000])
+            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 44100)!
+            buffer.frameLength = buffer.frameCapacity
+            for index in 0..<44100 {
+                buffer.floatChannelData![0][index] = Float(0.2 * sin(2 * .pi * 440 * Double(index) / 44100))
+            }
+            try file.write(from: buffer)
+        }
+        let manager = RecordingManager(session: AudioSessionCoordinator(driver: SessionDouble()), directory: directory.appendingPathComponent("Recordings"))
+        while manager.loading { try await Task.sleep(for: .milliseconds(10)) }
+        let imported = await manager.importRecording(from: source)
+        let item = try XCTUnwrap(imported)
+        XCTAssertEqual(item.fileExtension, "m4a")
+        XCTAssertGreaterThan(item.duration, 0.9)
+        XCTAssertEqual(try Data(contentsOf: manager.url(item)), try Data(contentsOf: source))
+    }
+
+    func testInvalidImportAndFailedIndexSaveLeaveNoCopiedFiles() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let recordings = directory.appendingPathComponent("Recordings")
+        let manager = RecordingManager(session: AudioSessionCoordinator(driver: SessionDouble()), directory: recordings)
+        while manager.loading { try await Task.sleep(for: .milliseconds(10)) }
+        let corrupt = directory.appendingPathComponent("broken.wav")
+        try Data("not audio".utf8).write(to: corrupt)
+        let rejected = await manager.importRecording(from: corrupt)
+        XCTAssertNil(rejected)
+        XCTAssertNotNil(manager.error)
+        XCTAssertTrue(manager.recordings.isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: recordings.path), ["index.json"])
+        let source = directory.appendingPathComponent("valid.wav")
+        try importFixture(at: source)
+        let request = Task { await manager.importRecording(from: source) }
+        request.cancel()
+        let cancelled = await request.value
+        XCTAssertNil(cancelled)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: recordings.path), ["index.json"])
+        let index = RecordingStore(directory: recordings).index
+        try FileManager.default.removeItem(at: index)
+        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+        let failedSave = await manager.importRecording(from: source)
+        XCTAssertNil(failedSave)
+        XCTAssertTrue(manager.recordings.isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: recordings.path), ["index.json"])
+    }
+
+    func testCancelledStalledImportReleasesLibraryAndCannotPublish() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let recordings = directory.appendingPathComponent("Recordings")
+        try FileManager.default.createDirectory(at: recordings, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let orphan = recordings.appendingPathComponent(".import-" + UUID().uuidString + ".wav")
+        try Data([1]).write(to: orphan)
+        let stalled = directory.appendingPathComponent("stall.wav")
+        let healthy = directory.appendingPathComponent("healthy.wav")
+        try importFixture(at: stalled)
+        try importFixture(at: healthy)
+        let gate = ImportGate()
+        let manager = RecordingManager(session: AudioSessionCoordinator(driver: SessionDouble()), directory: recordings) { url in
+            if url == stalled { await gate.block() }
+        }
+        while manager.loading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: orphan.path))
+        let first = Task { await manager.importRecording(from: stalled) }
+        await gate.waitUntilBlocked()
+        manager.cancelImport()
+        XCTAssertFalse(manager.importing)
+        let cancelled = await first.value
+        XCTAssertNil(cancelled)
+        let imported = await manager.importRecording(from: healthy)
+        await gate.release()
+        XCTAssertEqual(imported?.name, "healthy")
+        XCTAssertEqual(try RecordingStore(directory: recordings).load().map(\.name), ["healthy"])
+    }
+
+    func testImportRejectsOversizeBeforeCopying() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("large.wav")
+        try Data().write(to: source)
+        let handle = try FileHandle(forWritingTo: source)
+        try handle.truncate(atOffset: UInt64(8) * 1024 * 1024 * 1024 + 1)
+        try handle.close()
+        let recordings = directory.appendingPathComponent("Recordings")
+        let manager = RecordingManager(session: AudioSessionCoordinator(driver: SessionDouble()), directory: recordings)
+        while manager.loading { try await Task.sleep(for: .milliseconds(10)) }
+        let imported = await manager.importRecording(from: source)
+        XCTAssertNil(imported)
+        XCTAssertEqual(manager.error, analysisText("Tuotavan tiedoston enimmäiskoko on 8 GiB."))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: recordings.path), ["index.json"])
+    }
+
+    func testLegacyRecordingIndexDefaultsToM4A() throws {
+        let item = RehearsalRecording(id: UUID(), name: "Legacy", date: Date(), duration: 30)
+        let encoded = try JSONEncoder().encode(item)
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        legacy.removeValue(forKey: "fileExtension")
+        let restored = try JSONDecoder().decode(RehearsalRecording.self, from: JSONSerialization.data(withJSONObject: legacy))
+        XCTAssertEqual(restored, item)
+        XCTAssertEqual(restored.filename, item.id.uuidString + ".m4a")
+        var unsafe = item
+        unsafe.fileExtension = "../wav"
+        XCTAssertFalse(unsafe.isValid)
+    }
+
+    func testStereoExportDuplicatesMonoWithoutChangingSource() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("mono.wav")
+        try importFixture(at: source)
+        let original = try Data(contentsOf: source)
+        let output = try RecordingManager.writeStereoCopy(source: source) { _ in }
+        defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
+        let input = try AVAudioFile(forReading: source, commonFormat: .pcmFormatInt16, interleaved: false)
+        let stereo = try AVAudioFile(forReading: output, commonFormat: .pcmFormatInt16, interleaved: false)
+        XCTAssertEqual(stereo.processingFormat.channelCount, 2)
+        XCTAssertEqual(stereo.length, input.length)
+        let originalBuffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: 4096))
+        let stereoBuffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo.processingFormat, frameCapacity: 4096))
+        try input.read(into: originalBuffer)
+        try stereo.read(into: stereoBuffer)
+        let mono = try XCTUnwrap(originalBuffer.int16ChannelData)
+        let channels = try XCTUnwrap(stereoBuffer.int16ChannelData)
+        for index in 0..<Int(originalBuffer.frameLength) {
+            XCTAssertEqual(channels[0][index], mono[0][index])
+            XCTAssertEqual(channels[1][index], mono[0][index])
+        }
+        XCTAssertEqual(try Data(contentsOf: source), original)
+    }
+
     func testRecordingAnalysisDecodesFileAndInvalidatesA4Cache() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -41,11 +250,22 @@ import GoogleMobileAds
         XCTAssertEqual(first.total, 2)
         XCTAssertEqual(first.valid, 2)
         XCTAssertTrue(first.points.compactMap(\.cents).allSatisfy { abs($0) < 1 })
-        let reopened = try store.resolve(a4: 440) { _ in }
+        var reopenProgress: [Double] = []
+        let reopened = try store.resolve(a4: 440) { reopenProgress.append($0) }
         XCTAssertEqual(first.points, reopened.points)
+        XCTAssertEqual(reopenProgress, [1])
         let shifted = try store.resolve(a4: 442) { _ in }
         XCTAssertTrue(shifted.points.compactMap(\.cents).allSatisfy { abs($0 + 7.85) < 1 })
         XCTAssertEqual(shifted.config.a4, 442)
+        let excluded = try RecordingAnalysisStore(source: source, excluded: [0...18]).resolve(a4: 440) { _ in }
+        XCTAssertEqual(excluded.total, first.total)
+        XCTAssertEqual(excluded.valid, 0)
+        XCTAssertTrue(excluded.points.allSatisfy { $0.reason == "PRACTICE" })
+        XCTAssertEqual(try store.resolve(a4: 440) { _ in }.points, first.points)
+        let briefExclusion = try RecordingAnalysisStore(source: source, excluded: [8...10]).resolve(a4: 440) { _ in }
+        XCTAssertEqual(briefExclusion.valid, first.valid)
+        XCTAssertEqual(briefExclusion.segments, first.segments)
+        XCTAssertTrue(briefExclusion.points.allSatisfy { $0.cents != nil })
     }
 
     func testTunerSharesOnlyReferenceOutputAndRestoresPlaybackCategory() throws {

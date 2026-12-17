@@ -10,3 +10,5 @@
 "Vertailusävel" = "Reference note";
 "Soita vertailuääni" = "Play reference tone";
 "Käytä kuulokkeita: kaiuttimen vertailuääni voi näkyä mittauksessa oman äänesi sijaan." = "Use headphones: the tuner may detect the speaker’s reference tone instead of your voice.";
+"Luonnonvire (7:4-septimi)" = "Just intonation (7:4 seventh)";
+"Pohjasävelen pieni septimi on 7:4. Muut sävelsuhteet ovat samat kuin luonnonvireessä. Sointu pohjasävelestä muodostaa taajuussuhteet 4:5:6:7." = "The minor seventh above the tonic uses 7:4. The other intervals match the standard just intonation setting. The tonic seventh chord has frequency ratios of 4:5:6:7.";

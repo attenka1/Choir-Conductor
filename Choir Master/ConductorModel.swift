@@ -7,6 +7,21 @@ enum SoundMode: String, CaseIterable {
     var title: String { self == .piano ? T("Piano") : T("Viritysääni") }
 }
 
+enum MetronomeOutput: String, CaseIterable {
+    case sound, light, both
+
+    var title: String {
+        switch self {
+        case .sound: return analysisText("Ääni")
+        case .light: return analysisText("Valo")
+        case .both: return analysisText("Ääni + valo")
+        }
+    }
+
+    var playsClick: Bool { self != .light }
+    var showsLight: Bool { self != .sound }
+}
+
 @MainActor final class ConductorModel: ObservableObject {
     // Audio is stopped explicitly; avoid nested isolated-deinit back-deployment on iOS 18.5.
     nonisolated deinit {}
@@ -14,6 +29,8 @@ enum SoundMode: String, CaseIterable {
     let tuner: LiveTuner
     private let session: AudioSessionCoordinator
     private var beatUpdates: AnyCancellable?
+    private var displayedBeatSequence: UInt64?
+    private var pulseDeadline: UInt64 = 0
     private var idleStop: Task<Void, Never>?
     private var applyingProfile = false
     private var pendingSettingsSave: Task<Void, Never>?
@@ -26,6 +43,15 @@ enum SoundMode: String, CaseIterable {
     @Published var tuning: Double { didSet { guard !applyingProfile else { return }; save(); configure() } }
     @Published var pianoVolume: Double { didSet { guard !applyingProfile else { return }; scheduleSettingsSave(); configure() } }
     @Published var clickVolume: Double { didSet { guard !applyingProfile else { return }; scheduleSettingsSave(); configure() } }
+    @Published var metronomeOutput: MetronomeOutput {
+        didSet {
+            save()
+            configure()
+            recordings.updatePracticeSound(active: practiceSoundIsActive)
+        }
+    }
+    private var practiceSoundIsActive: Bool { (running && metronomeOutput.playsClick) || !sounding.isEmpty }
+    @Published private(set) var metronomePulse = false
     @Published var international: Bool { didSet { guard !applyingProfile else { return }; save() } }
     @Published var divisions: Int { didSet { guard !applyingProfile else { return };
         silencePiano()
@@ -44,10 +70,18 @@ enum SoundMode: String, CaseIterable {
     var tuningSummary: String { "A4 = \(tuningLabel) Hz · " + (temperament == .equal ? T("%@ säv.", String(divisions)) : "\(temperament.title) · \(rootNames[tuningRoot])") }
     @Published var referenceSound: ReferenceSound { didSet { guard !applyingProfile else { return }; silencePiano(); save(); configure() } }
     @Published var soundMode: SoundMode = .piano { didSet { guard !applyingProfile else { return }; silencePiano() } }
-    @Published var running = false
+    @Published var running = false {
+        didSet { if oldValue != running { recordings.updatePracticeSound(active: practiceSoundIsActive) } }
+    }
     @Published var beat = -1
     @Published var sustain = false { didSet { guard !applyingProfile else { return }; if !sustain { releaseUnpressed() } } }
-    @Published var sounding: Set<Double> = []
+    @Published var sounding: Set<Double> = [] {
+        didSet {
+            if oldValue.isEmpty != sounding.isEmpty {
+                recordings.updatePracticeSound(active: practiceSoundIsActive)
+            }
+        }
+    }
     @Published var octave = 3
     @Published var error: String?
     @Published private(set) var savedChords: [SavedChord] = []
@@ -86,6 +120,7 @@ enum SoundMode: String, CaseIterable {
         tuningRoot = min(11, max(0, d.integer(forKey: "tuningRoot")))
         divisions = d.integer(forKey: "divisions") == 24 && savedTemperament == .equal ? 24 : 12
         pianoVolume = min(1, max(0, d.object(forKey: "pianoVolume") as? Double ?? 0.7))
+        metronomeOutput = d.string(forKey: "metronomeOutput").flatMap(MetronomeOutput.init(rawValue:)) ?? .sound
         clickVolume = min(1, max(0, d.object(forKey: "clickVolume") as? Double ?? 0.6))
         international = d.bool(forKey: "international")
         do { audio = try ChoirAudio(session: coordinator); configure() } catch { self.error = error.localizedDescription }
@@ -101,6 +136,10 @@ enum SoundMode: String, CaseIterable {
             self?.objectWillChange.send()
         }
         coordinator.onError = { [weak self] in self?.error = $0.localizedDescription }
+        recordings.practiceSoundActive = { [weak self] in
+            guard let self else { return false }
+            return self.practiceSoundIsActive
+        }
         recordings.prepareSession = { [weak self] in self?.stopSound() }
         NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).sink { [weak self] notification in
             let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
@@ -115,7 +154,7 @@ enum SoundMode: String, CaseIterable {
         }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).sink { [weak self] notification in
             let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-            if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { Task { @MainActor in self?.stopAll() } }
+            if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { Task { @MainActor in self?.stopAudioForRouteChange() } }
         }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange, object: audio?.engine).sink { [weak self] _ in
             Task { @MainActor in self?.recoverAudioConfiguration() }
@@ -134,6 +173,7 @@ enum SoundMode: String, CaseIterable {
         pendingSettingsSave = nil
         let d = UserDefaults.standard
         d.set(tempo, forKey: "tempo"); d.set(meter, forKey: "meter"); d.set(denominator, forKey: "denominator"); d.set(compound, forKey: "compound")
+        d.set(metronomeOutput.rawValue, forKey: "metronomeOutput")
         d.set(referenceSound.rawValue, forKey: "referenceSound")
         d.set(temperament.rawValue, forKey: "temperament"); d.set(tuningRoot, forKey: "tuningRoot")
         d.set(divisions, forKey: "divisions"); d.set(tuning, forKey: "tuning"); d.set(pianoVolume, forKey: "pianoVolume"); d.set(clickVolume, forKey: "clickVolume"); d.set(international, forKey: "international")
@@ -157,7 +197,7 @@ enum SoundMode: String, CaseIterable {
             }
             appliedPitch = profile
         }
-        audio.renderer.configure(tempo: Double(tempo), beats: beatCount, piano: Float(pianoVolume), click: Float(clickVolume), pitches: pitches)
+        audio.renderer.configure(tempo: Double(tempo), beats: beatCount, piano: Float(pianoVolume), click: metronomeOutput.playsClick ? Float(clickVolume) : 0, pitches: pitches)
     }
     private func resetMeter() { configure(); audio?.renderer.setMetronome(running: running, reset: true); beat = -1 }
     func setTempo(_ value: Int) { tempo = min(240, max(30, value)) }
@@ -253,11 +293,22 @@ enum SoundMode: String, CaseIterable {
     }
     private func updateBeatTracking() {
         beatUpdates?.cancel(); beatUpdates = nil
+        metronomePulse = false
+        displayedBeatSequence = nil
+        pulseDeadline = 0
         guard running else { return }
         beatUpdates = Timer.publish(every: 1 / 30, on: .main, in: .common).autoconnect().sink { [weak self] _ in
             guard let self, let audio = self.audio else { return }
+            let now = DispatchTime.now().uptimeNanoseconds
             let next = audio.renderer.currentBeat
-            if self.beat != next { self.beat = next }
+            let index = next?.index ?? -1
+            if self.beat != index { self.beat = index }
+            if let next, self.displayedBeatSequence != next.sequence {
+                self.displayedBeatSequence = next.sequence
+                self.pulseDeadline = next.visualDeadline(observedAt: now)
+            }
+            let pulse = next != nil && now < self.pulseDeadline
+            if self.metronomePulse != pulse { self.metronomePulse = pulse }
         }
     }
     private func refreshIdleTimer() {
@@ -301,6 +352,13 @@ enum SoundMode: String, CaseIterable {
         applyingProfile = false
         save(); resetMeter()
     }
+    private func stopAudioForRouteChange() {
+        tuner.stop()
+        recordings.stop()
+        recordings.stopPlayback()
+        stopSound()
+    }
+
     func stopAll() {
         tuner.stop()
         recordings.stopAll()

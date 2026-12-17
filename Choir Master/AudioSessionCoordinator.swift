@@ -30,6 +30,39 @@ import AVFoundation
     private(set) var clients: Set<Client> = []
     private var active = false
     private var interrupted = false
+    var preferredInputID: String {
+        get { UserDefaults.standard.string(forKey: "recordingInputID") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "recordingInputID") }
+    }
+
+    var practiceSpeaker = false
+    var playbackSpeaker = false
+    private var speakerOverridden = false
+
+    private var usesSystemSession: Bool { driver is SystemAudioSession }
+
+    func applyInputPreference() throws {
+        guard usesSystemSession else { return }
+        let audio = AVAudioSession.sharedInstance()
+        let id = preferredInputID
+        let input = audio.availableInputs?.first { $0.uid == id }
+        if !id.isEmpty && input == nil {
+            throw NSError(domain: "ChoirInput", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: analysisText("Valittu mikrofoni ei ole käytettävissä.")
+            ])
+        }
+        try audio.setPreferredInput(input)
+    }
+
+    func verifyInputPreference() throws {
+        guard usesSystemSession, !preferredInputID.isEmpty else { return }
+        guard AVAudioSession.sharedInstance().currentRoute.inputs.contains(where: { $0.uid == preferredInputID }) else {
+            throw NSError(domain: "ChoirInput", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: analysisText("Valittua mikrofonia ei saatu käyttöön.")
+            ])
+        }
+    }
+
     var onChange: (() -> Void)?
     var onError: ((Error) -> Void)?
 
@@ -52,7 +85,7 @@ import AVFoundation
         onChange?()
     }
     func interruptionBegan() {
-        interrupted = true; active = false
+        interrupted = true; active = false; speakerOverridden = false
         clients.removeAll(); onChange?()
     }
     func interruptionEnded() { interrupted = false; active = false }
@@ -61,6 +94,10 @@ import AVFoundation
         guard !interrupted else { return }
         let session = driver
         if clients.isEmpty {
+            if speakerOverridden {
+                try AVAudioSession.sharedInstance().overrideOutputAudioPort(.none)
+                speakerOverridden = false
+            }
             if active {
                 try session.setActive(false, options: .notifyOthersOnDeactivation)
                 active = false
@@ -72,8 +109,14 @@ import AVFoundation
             return
         }
         let needsInput = clients.contains(.recording) || clients.contains(.tuner)
-        let category: AVAudioSession.Category = needsInput ? .playAndRecord : .playback
-        let options: AVAudioSession.CategoryOptions = needsInput ? [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers] : [.mixWithOthers]
+        let forceSpeaker = usesSystemSession && !needsInput &&
+            (clients.contains(.playback) ? playbackSpeaker : clients.contains(.sound) && practiceSpeaker)
+        if speakerOverridden && !forceSpeaker {
+            try AVAudioSession.sharedInstance().overrideOutputAudioPort(.none)
+            speakerOverridden = false
+        }
+        let category: AVAudioSession.Category = needsInput || forceSpeaker ? .playAndRecord : .playback
+        let options: AVAudioSession.CategoryOptions = category == .playAndRecord ? [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers] : [.mixWithOthers]
         if session.category != category || session.categoryOptions != options {
             try session.setCategory(category, mode: .default, options: options)
         }
@@ -81,6 +124,10 @@ import AVFoundation
             try session.setPreferredIOBufferDuration(0.005)
             try session.setActive(true, options: [])
             active = true
+        }
+        if forceSpeaker && !speakerOverridden {
+            try AVAudioSession.sharedInstance().overrideOutputAudioPort(.speaker)
+            speakerOverridden = true
         }
     }
 }

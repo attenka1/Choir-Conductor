@@ -1,10 +1,12 @@
 import AVFoundation
 import CryptoKit
+import Darwin
 import Foundation
 
 nonisolated struct RecordingAnalysisResult: Codable, Sendable {
     let version: String
     let sourceHash: String
+    var sourceStamp: String? = nil
     let config: RecordingAnalysisConfig
     let rate: Int
     let channels: Int
@@ -36,6 +38,7 @@ nonisolated struct RecordingAnalysisResult: Codable, Sendable {
 
 nonisolated struct RecordingAnalysisStore {
     let source: URL
+    var excluded: [ClosedRange<Double>] = []
     var cache: URL {
         source.deletingLastPathComponent().appendingPathComponent("Analysis", isDirectory: true)
             .appendingPathComponent(source.deletingPathExtension().lastPathComponent + ".json")
@@ -43,23 +46,42 @@ nonisolated struct RecordingAnalysisStore {
 
     func resolve(a4: Double, progress: (Double) -> Void) throws -> RecordingAnalysisResult {
         let config = RecordingAnalysisConfig(a4: a4)
+        let initialStamp = fileStamp()
         let file = try AVAudioFile(forReading: source, commonFormat: .pcmFormatFloat32, interleaved: false)
         let format = file.processingFormat
         let rate = Int(format.sampleRate.rounded())
         guard (8000...192000).contains(rate), (1...2).contains(format.channelCount),
               file.length > 0 else { throw CocoaError(.fileReadCorruptFile) }
-        let hash = try fingerprint { progress($0 * 0.1) }
-        try Task.checkCancellation()
+        let exclusions = excluded.map { ":\($0.lowerBound)-\($0.upperBound)" }.joined()
+        let stamp = initialStamp.map { $0 + exclusions }
         let cacheBytes = (try? cache.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        if cacheBytes > 0, cacheBytes <= 2_000_000,
-           let data = try? Data(contentsOf: cache),
-           let result = try? JSONDecoder().decode(RecordingAnalysisResult.self, from: data),
-           result.matches(hash: hash, config: config, rate: rate, channels: Int(format.channelCount), frames: file.length) {
+        let cached: RecordingAnalysisResult? = if cacheBytes > 0, cacheBytes <= 2_000_000,
+            let data = try? Data(contentsOf: cache) {
+            try? JSONDecoder().decode(RecordingAnalysisResult.self, from: data)
+        } else { nil }
+        if let result = cached, let stamp, result.sourceStamp == stamp, initialStamp == fileStamp(),
+           result.matches(hash: result.sourceHash, config: config, rate: rate,
+                          channels: Int(format.channelCount), frames: file.length) {
+            try Task.checkCancellation()
+            progress(1)
+            return result
+        }
+        let hash = try fingerprint { progress($0 * 0.1) }
+        let cacheKey = hash + exclusions
+        try Task.checkCancellation()
+        if let result = cached,
+           result.matches(hash: cacheKey, config: config, rate: rate, channels: Int(format.channelCount), frames: file.length),
+           initialStamp == fileStamp() {
+            if result.sourceStamp != stamp {
+                var refreshed = result
+                refreshed.sourceStamp = stamp
+                if let data = try? JSONEncoder().encode(refreshed) { try? data.write(to: cache, options: .atomic) }
+            }
             progress(1)
             return result
         }
         let projection = RecordingAnalysisProjection(frames: file.length, rate: rate, config: config)
-        let analyzer = try RecordingPitchAnalysis(rate: rate, config: config, emit: projection.add)
+        let analyzer = try RecordingPitchAnalysis(rate: rate, config: config, excluded: excluded, emit: projection.add)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16384) else {
             throw CocoaError(.fileReadTooLarge)
         }
@@ -73,15 +95,15 @@ nonisolated struct RecordingAnalysisStore {
             let left = UnsafeBufferPointer(start: channels[0], count: count)
             let right = format.channelCount == 2 ? UnsafeBufferPointer(start: channels[1], count: count) : nil
             try analyzer.accept(left: left, right: right)
-            progress(0.1 + 0.9 * Double(file.framePosition) / Double(file.length))
+            progress(0.1 + 0.8 * Double(file.framePosition) / Double(file.length))
         }
         analyzer.finish()
         projection.flush()
         try Task.checkCancellation()
         // Guard publication against a changed source while decoding.
-        let finalHash = try fingerprint { _ in }
-        guard hash == finalHash else { throw CocoaError(.fileReadCorruptFile) }
-        let result = RecordingAnalysisResult(version: RecordingPitchAnalysis.version, sourceHash: hash,
+        let finalHash = try fingerprint { progress(0.9 + 0.09 * $0) }
+        guard hash == finalHash, initialStamp == fileStamp() else { throw CocoaError(.fileReadCorruptFile) }
+        let result = RecordingAnalysisResult(version: RecordingPitchAnalysis.version, sourceHash: cacheKey, sourceStamp: stamp,
             config: config, rate: rate, channels: Int(format.channelCount), frames: file.length,
             total: projection.total, valid: projection.valid, segments: projection.segments, points: projection.points)
         try FileManager.default.createDirectory(at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -90,6 +112,17 @@ nonisolated struct RecordingAnalysisStore {
         try data.write(to: cache, options: .atomic)
         progress(1)
         return result
+    }
+
+    private func fileStamp() -> String? {
+        var info = stat()
+        let status = source.withUnsafeFileSystemRepresentation { path in
+            path.map { Darwin.lstat($0, &info) } ?? -1
+        }
+        guard status == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+        let modified = info.st_mtimespec
+        let changed = info.st_ctimespec
+        return "\(info.st_dev):\(info.st_ino):\(info.st_size):\(modified.tv_sec):\(modified.tv_nsec):\(changed.tv_sec):\(changed.tv_nsec)"
     }
 
     private func fingerprint(progress: (Double) -> Void) throws -> String {

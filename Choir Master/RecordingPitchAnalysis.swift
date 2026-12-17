@@ -53,6 +53,8 @@ nonisolated final class RecordingPitchAnalysis {
     private let config: RecordingAnalysisConfig
     private let fft: FFTSetupD
     private let logSize: vDSP_Length
+    private let excluded: [ClosedRange<Double>]
+    private var nextExclusion = 0
     private let emit: (RecordingAnalysisPoint) -> Void
     private var left: [Double]
     private var right: [Double]
@@ -72,7 +74,7 @@ nonisolated final class RecordingPitchAnalysis {
     private var segment = -1
     private var nextIndex = 0
 
-    init(rate: Int, config: RecordingAnalysisConfig, emit: @escaping (RecordingAnalysisPoint) -> Void) throws {
+    init(rate: Int, config: RecordingAnalysisConfig, excluded: [ClosedRange<Double>] = [], emit: @escaping (RecordingAnalysisPoint) -> Void) throws {
         guard (8000...192000).contains(rate), config.window >= 1024, config.window <= 65536,
               config.window.nonzeroBitCount == 1, config.a4.isFinite, (300...500).contains(config.a4),
               config.hopSeconds > 0, config.hopSeconds <= 1, config.blockSeconds >= 1,
@@ -87,6 +89,7 @@ nonisolated final class RecordingPitchAnalysis {
         self.logSize = logSize
         self.rate = rate
         self.config = config
+        self.excluded = excluded
         self.emit = emit
         let size = config.window
         left = Array(repeating: 0, count: size)
@@ -113,7 +116,18 @@ nonisolated final class RecordingPitchAnalysis {
             try Task.checkCancellation()
             let start = frames - Int64(config.window)
             let time = (Double(start) + Double(config.window) / 2) / Double(rate)
-            let reason = observe(start: start, time: time, stereo: inputRight != nil)
+            let startTime = Double(start) / Double(rate)
+            let endTime = Double(frames) / Double(rate)
+            while nextExclusion < excluded.count && excluded[nextExclusion].upperBound < startTime {
+                nextExclusion += 1
+            }
+            let reason: String
+            if nextExclusion < excluded.count && excluded[nextExclusion].lowerBound <= endTime {
+                havePrevious = false
+                reason = "PRACTICE"
+            } else {
+                reason = observe(start: start, time: time, stereo: inputRight != nil)
+            }
             marks.append(AnalysisMark(time: time, reason: reason))
             emitDue()
             nextEnd += Int64(config.hop(rate))
@@ -221,6 +235,7 @@ nonisolated final class RecordingPitchAnalysis {
             let reason: String
             if !windowMarks.isEmpty && windowMarks.allSatisfy({ $0.reason == "SILENCE" }) { reason = "SILENCE" }
             else if windowMarks.contains(where: { $0.reason == "CLIPPED" }) { reason = "CLIPPED" }
+            else if windowMarks.contains(where: { $0.reason == "PRACTICE" }) { reason = "PRACTICE" }
             else { reason = "SUPPORT" }
             return RecordingAnalysisPoint(frame: frame, cents: nil, evidence: 0, segment: segment, reason: reason)
         }

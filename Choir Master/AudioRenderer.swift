@@ -21,7 +21,22 @@ nonisolated final class AudioRenderer: @unchecked Sendable {
     private var clearSerial: UInt64 = 0
     private var appliedClear: UInt64 = 0
     private var dirty = false
-    private var displayedBeat = -1
+    struct BeatEvent {
+        let index: Int
+        let sequence: UInt64
+        let onset: UInt64
+
+        func visualDeadline(observedAt now: UInt64) -> UInt64 {
+            let latestEnd = onset + 200_000_000
+            guard now < latestEnd else { return 0 }
+            return min(now + 100_000_000, latestEnd)
+        }
+    }
+
+    private var displayedBeat: BeatEvent?
+    private var beatEvent: BeatEvent?
+    private var beatSequence: UInt64 = 0
+    private var clickEnabledForBeat = false
     var samples: [[Float]] = []
     var voices = Array(repeating: Voice(), count: 97)
     var frequencies: [Double] = []
@@ -53,7 +68,7 @@ nonisolated final class AudioRenderer: @unchecked Sendable {
     func setMetronome(running: Bool, reset: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         pendingRunning = running
-        if reset { resetSerial &+= 1 }
+        if reset { resetSerial &+= 1; displayedBeat = nil }
         dirty = true
     }
     func startNotes(_ notes: [Double]) {
@@ -71,23 +86,26 @@ nonisolated final class AudioRenderer: @unchecked Sendable {
     func clear() {
         lock.lock(); defer { lock.unlock() }
         for i in keys.indices { keys[i].held = false }
-        pendingRunning = false; clearSerial &+= 1; dirty = true
+        pendingRunning = false; clearSerial &+= 1; displayedBeat = nil; dirty = true
     }
-    var currentBeat: Int {
+    var currentBeat: BeatEvent? {
         lock.lock(); defer { lock.unlock() }; return displayedBeat
     }
     private func consumeControls() {
         guard lock.try() else { return } // Keep rendering the previous state if the UI is publishing.
         defer { lock.unlock() }
         guard dirty else { return }
+        // Preserve the fraction of the current beat when the tempo changes.
+        if tempo != pendingTempo { remaining *= tempo / pendingTempo }
         tempo = pendingTempo; beats = pendingBeats; pianoVolume = pendingPiano; clickVolume = pendingClick
+        if clickVolume == 0 { clickEnabledForBeat = false }
         running = pendingRunning
         if appliedClear != clearSerial {
             for i in voices.indices { voices[i] = Voice() }
-            clickAge = 10000; appliedClear = clearSerial
+            clickAge = 10000; beatEvent = nil; appliedClear = clearSerial
         }
         if appliedReset != resetSerial {
-            beat = -1; remaining = 0; clickAge = 10000; appliedReset = resetSerial
+            beat = -1; remaining = 0; clickAge = 10000; beatEvent = nil; appliedReset = resetSerial
         }
         for i in 0..<97 {
             steps[i] = pendingSteps[i]
@@ -113,14 +131,19 @@ nonisolated final class AudioRenderer: @unchecked Sendable {
                     beat = (beat + 1) % beats
                     accent = beat == 0
                     clickAge = 0
+                    clickEnabledForBeat = clickVolume > 0
+                    beatSequence &+= 1
+                    beatEvent = BeatEvent(index: beat, sequence: beatSequence, onset: DispatchTime.now().uptimeNanoseconds)
                     remaining += rate * 60 / tempo
                 }
                 remaining -= 1
             }
             if clickAge < 1600 {
-                let t = Double(clickAge) / rate
-                let envelope = min(1, Double(clickAge) / 30) * exp(-t * 180)
-                value += Float(sin(2 * .pi * (accent ? 1600 : 1000) * t) * envelope) * clickVolume * 0.28
+                if clickEnabledForBeat {
+                    let t = Double(clickAge) / rate
+                    let envelope = min(1, Double(clickAge) / 30) * exp(-t * 180)
+                    value += Float(sin(2 * .pi * (accent ? 1600 : 1000) * t) * envelope) * clickVolume * 0.28
+                }
                 clickAge += 1
             }
             for slot in 0..<activeCount {
@@ -158,7 +181,12 @@ nonisolated final class AudioRenderer: @unchecked Sendable {
                 if let pointer = buffer.mData?.assumingMemoryBound(to: Float.self) { pointer[frame] = value }
             }
         }
-        if lock.try() { displayedBeat = beat; lock.unlock() }
+        if lock.try() {
+            if appliedReset == resetSerial && appliedClear == clearSerial {
+                displayedBeat = running ? beatEvent : nil
+            }
+            lock.unlock()
+        }
     }
 }
 

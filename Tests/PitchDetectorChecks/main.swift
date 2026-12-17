@@ -49,6 +49,15 @@ for temperament in Temperament.allCases {
         }
     }
 }
+let harmonicG = Temperament.justHarmonicSeventh.frequency(note: 79, a4: 442, root: 9)
+check(abs(harmonicG - 773.5) < 0.000001, "A4=442 Hz places the harmonic G5 at 773.5 Hz")
+let harmonicPitch = TunerPitch(hz: harmonicG)
+let equalTarget = harmonicPitch.target(a4: 442, temperament: .equal, root: 9, divisions: 12)
+check(equalTarget.note == 79 && abs(equalTarget.cents + 31.17409353) < 0.000001,
+      "Equal-tempered tuner reads the harmonic seventh 31.17 cents flat")
+let harmonicTarget = harmonicPitch.target(a4: 442, temperament: .justHarmonicSeventh, root: 9, divisions: 12)
+check(harmonicTarget.note == 79 && abs(harmonicTarget.cents) < 0.000001,
+      "Harmonic seventh reads in tune in its own temperament")
 let justE = Temperament.just.frequency(note: 64, a4: 440, root: 0)
 check(abs(TunerPitch(hz: justE).target(a4: 440, temperament: .just, root: 0, divisions: 12).cents) < 0.000001, "Pure major third is in tune")
 let quarter = Temperament.equal.frequency(note: 69.5, a4: 442, root: 0)

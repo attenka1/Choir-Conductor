@@ -113,6 +113,7 @@ private nonisolated final class TunerTap: @unchecked Sendable {
         }
         do {
             try session.begin(.tuner)
+            try session.applyInputPreference()
             let engine = AVAudioEngine()
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
@@ -129,8 +130,9 @@ private nonisolated final class TunerTap: @unchecked Sendable {
             input.installTap(onBus: 0, bufferSize: 1024, format: nil, block: receive)
             self.engine = engine
             try engine.start()
-            inputName = device.portName
-            let routeIDs = route.map(\.uid)
+            try session.verifyInputPreference()
+            inputName = AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName ?? device.portName
+            let routeIDs = AVAudioSession.sharedInstance().currentRoute.inputs.map(\.uid)
             let started = ProcessInfo.processInfo.systemUptime
             updates = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect().sink { [weak self] _ in
                 guard let self, let engine = self.engine else { return }

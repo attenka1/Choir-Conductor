@@ -34,11 +34,14 @@ struct ContentView: View {
                 }
                 if landscape {
                     HStack(alignment: .top, spacing: 20) {
-                        ScrollView { metronome(compact: true) }.frame(width: geometry.size.width * 0.36)
+                        VStack(spacing: 8) {
+                            ScrollView { metronome(compact: true) }
+                            startButton(compact: true)
+                        }.frame(width: geometry.size.width * 0.36)
                         VStack(spacing: 8) { pianoControls(compact: true); PianoKeyboard(model: model).environment(\.layoutDirection, .leftToRight); volume(T("Äänenanto"), value: $model.pianoVolume) }
                     }
                 } else {
-                    ScrollView { VStack(spacing: 12) { metronome(compact: compact, includeStart: false); if !compact { volume(T("Metronomi"), value: $model.clickVolume) } } }
+                    ScrollView { VStack(spacing: 12) { metronome(compact: compact); if !compact { volume(T("Metronomi"), value: $model.clickVolume) } } }
                     startButton(compact: true)
                     pianoControls(compact: compact)
                     PianoKeyboard(model: model).environment(\.layoutDirection, .leftToRight).frame(height: min(compact ? 140 : 210, geometry.size.height * 0.28))
@@ -69,13 +72,18 @@ struct ContentView: View {
             .environment(\.locale, Locale(identifier: appLanguage))
             .environment(\.layoutDirection, AppLanguage.isRTL(appLanguage) ? .rightToLeft : .leftToRight)
     }
-    private func metronome(compact: Bool, includeStart: Bool = true) -> some View {
+    private func metronome(compact: Bool) -> some View {
         VStack(spacing: compact ? 8 : 12) {
             HStack {
                 Text(T("Metronomi")).font(.headline)
                 Spacer()
                 Text(model.beatUnit).font(.caption).foregroundStyle(.secondary)
             }
+            Picker(analysisText("Metronomin ulostulo"), selection: $model.metronomeOutput) {
+                ForEach(MetronomeOutput.allCases, id: \.self) { output in
+                    Text(output.title).tag(output)
+                }
+            }.pickerStyle(.segmented)
             HStack(spacing: 18) {
                 TempoArrow(symbol: "chevron.down", label: T("Pienennä tempoa")) { model.setTempo(model.tempo - 1) }
                 Button { tempoText = String(model.tempo); editingTempo = true } label: {
@@ -103,14 +111,7 @@ struct ContentView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Picker(T("6/8-iskut"), selection: Binding(get: { model.compound }, set: { model.setCompound($0) })) { Text("2 × ♩.").tag(true); Text("6 × ♪").tag(false) }.pickerStyle(.segmented)
             }
-            if !includeStart {
-                beatIndicators(compact: compact)
-            } else if compact && model.beatCount <= 4 {
-                HStack { beatIndicators(compact: true); Spacer(minLength: 4); startButton(compact: true) }
-            } else {
-                beatIndicators(compact: false)
-                startButton(compact: false)
-            }
+            beatIndicators(compact: compact)
         }.padding(compact ? 10 : 14).background(.white, in: RoundedRectangle(cornerRadius: 18))
     }
     private func beatIndicators(compact: Bool) -> some View {
@@ -125,10 +126,25 @@ struct ContentView: View {
     }
 
     private func startButton(compact: Bool) -> some View {
-        Button { model.toggleMetronome() } label: {
+        let lit = model.metronomeOutput.showsLight && model.running && model.metronomePulse && model.beat >= 0
+        return Button { model.toggleMetronome() } label: {
             Label(model.running ? T("Pysäytä") : T("Käynnistä"), systemImage: model.running ? "stop.fill" : "play.fill")
                 .font(compact ? .subheadline.bold() : .title3.bold()).frame(maxWidth: .infinity).frame(height: compact ? 44 : 52)
-        }.buttonStyle(.borderedProminent)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .overlay {
+            if lit {
+                GeometryReader { geometry in
+                    Color.white
+                        .frame(width: model.beat == 0 ? geometry.size.width : geometry.size.width / 3)
+                        .frame(maxWidth: .infinity)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
     }
 
     private func pianoControls(compact: Bool) -> some View {
@@ -196,7 +212,7 @@ struct ContentView: View {
                             ForEach(0..<12, id: \.self) { Text(model.rootNames[$0]).tag($0) }
                         }.pickerStyle(.navigationLink)
                         Text(model.temperament.explanation)
-                        Text(model.temperament == .just ? T("A4 säilyy valitussa taajuudessa. Pohjasävel määrää puhtaiden suhteiden lähtösävelen.") : T("A4 säilyy valitussa taajuudessa. C-pohja vastaa historiallisen järjestelmän tavanomaista sijoitusta; muu pohjasävel siirtää koko virityskaavion.")).font(.caption).foregroundStyle(.secondary)
+                        Text(model.temperament.isJust ? T("A4 säilyy valitussa taajuudessa. Pohjasävel määrää puhtaiden suhteiden lähtösävelen.") : T("A4 säilyy valitussa taajuudessa. C-pohja vastaa historiallisen järjestelmän tavanomaista sijoitusta; muu pohjasävel siirtää koko virityskaavion.")).font(.caption).foregroundStyle(.secondary)
                         if model.temperament.usesOpenChain {
                             Text(analysisText("Enharmoniset sävelet eroavat. Mustat koskettimet: %@. Susikvintti: %@–%@.", [1, 3, 6, 8, 10].map { model.keyNames[$0] }.joined(separator: ", "), model.keyNames[(model.tuningRoot + 8) % 12], model.keyNames[(model.tuningRoot + 3) % 12])).font(.caption).foregroundStyle(.secondary)
                         }

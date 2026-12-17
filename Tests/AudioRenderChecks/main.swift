@@ -44,6 +44,34 @@ for beats in 1...16 {
 }
 renderer.tempo = 120; renderer.remaining = 0; _ = render(1)
 require(renderer.remaining == 22049, "Live tempo change")
+// Muting the click leaves the render clock and one-beat visual pulses running.
+renderer.configure(tempo: 240, beats: 1, piano: 0.7, click: 0, pitches: nil)
+renderer.setMetronome(running: true, reset: true)
+let muted = render(512)
+require(muted.allSatisfy { $0 == 0 }, "Light-only metronome is silent")
+guard let firstBeat = renderer.currentBeat else { fatalError("Missing downbeat") }
+require(firstBeat.index == 0, "Downbeat index")
+require(firstBeat.visualDeadline(observedAt: firstBeat.onset + 110_000_000) > firstBeat.onset + 110_000_000,
+        "An observation after 100 ms can still display the current beat")
+require(firstBeat.visualDeadline(observedAt: firstBeat.onset + 200_000_000) == 0, "Stale beats do not flash")
+let remaining = renderer.remaining
+renderer.configure(tempo: 240, beats: 1, piano: 0.7, click: 0.6, pitches: nil)
+let midBeat = render(512)
+require(midBeat.allSatisfy { $0 == 0 }, "Unmuting waits for the next click onset")
+require(renderer.remaining == remaining - 512, "Output change preserves beat phase")
+while renderer.remaining > 0 { _ = render(min(512, Int(renderer.remaining.rounded(.up)))) }
+let audible = render(512)
+require(renderer.currentBeat?.index == 0 && renderer.currentBeat?.sequence != firstBeat.sequence,
+        "One-beat meter publishes successive events with the same index")
+require(audible.contains { $0 != 0 }, "Light and sound use the same beat")
+renderer.configure(tempo: 30, beats: 4, piano: 0.7, click: 0.6, pitches: nil)
+renderer.setMetronome(running: true, reset: true)
+_ = render(512)
+let slowRemaining = renderer.remaining
+renderer.configure(tempo: 240, beats: 4, piano: 0.7, click: 0.6, pitches: nil)
+_ = render(1)
+require(abs(renderer.remaining - (slowRemaining / 8 - 1)) < 0.000001,
+        "Tempo changes preserve beat progress at the new speed")
 renderer.running = false; renderer.clickAge = 10000
 // All available notes can run together; verify finite, bounded output and releases.
 for index in 0..<97 {

@@ -1,11 +1,12 @@
 import Foundation
 
 nonisolated enum Temperament: String, CaseIterable, Codable, Sendable {
-    case equal, just, pythagorean, quarterComma, werckmeisterIII, kirnbergerIII, vallotti
+    case equal, just, justHarmonicSeventh, pythagorean, quarterComma, werckmeisterIII, kirnbergerIII, vallotti
     var title: String {
         switch self {
         case .equal: return T("Tasavireinen")
         case .just: return T("Luonnonvire")
+        case .justHarmonicSeventh: return tunerText("Luonnonvire (7:4-septimi)")
         case .werckmeisterIII: return "Werckmeister III"
         case .kirnbergerIII: return "Kirnberger III"
         case .vallotti: return "Vallotti"
@@ -17,6 +18,7 @@ nonisolated enum Temperament: String, CaseIterable, Codable, Sendable {
         switch self {
         case .equal: return T("Tasaiset sävelvälit. Sopii yleiskäyttöön ja 24 sävelen asteikkoon.")
         case .just: return T("Puhtaat suhteet valitusta pohjasävelestä: duuriterssi 5:4, molliterssi 6:5 ja kvintti 3:2. Sopii kuoron sointuharjoitteluun. Viritys on kiinteä: vaihda pohjasäveltä harmonian mukaan. Kaikki muiden pohjasävelten soinnut eivät ole puhtaita.")
+        case .justHarmonicSeventh: return tunerText("Pohjasävelen pieni septimi on 7:4. Muut sävelsuhteet ovat samat kuin luonnonvireessä. Sointu pohjasävelestä muodostaa taajuussuhteet 4:5:6:7.")
         case .pythagorean: return T("Puhtaat kvintit. Korostaa melodisia intervalleja; duuriterssit ovat luonnonvirettä korkeampia. Kvinttiketjun päiden välissä on susikvintti.")
         case .quarterComma: return T("Puhtaat duuriterssit ja kavennetut kvintit. Sopii renessanssiin ja varhaiseen barokkiin. Kvinttiketjun päiden välissä on susikvintti.")
         case .werckmeisterIII: return T("Neljä kvinttiä on kavennettu ¼ pythagoralaisella kommalla. Historiallinen kiertävä viritys: sävellajeilla on erilainen väri.")
@@ -24,6 +26,7 @@ nonisolated enum Temperament: String, CaseIterable, Codable, Sendable {
         case .vallotti: return T("Kuusi kvinttiä on kavennettu ⅙ pythagoralaisella kommalla. Kiertävä viritys myöhäisbarokin ja klassisen ohjelmiston harjoitteluun.")
         }
     }
+    var isJust: Bool { self == .just || self == .justHarmonicSeventh }
     var usesOpenChain: Bool { self == .pythagorean || self == .quarterComma }
 
     private func offset(pitchClass: Int) -> Double {
@@ -32,10 +35,10 @@ nonisolated enum Temperament: String, CaseIterable, Codable, Sendable {
         let syntonicComma = 1200 * log2(81.0 / 80)
         switch self {
         case .equal: return 0
-        case .just:
+        case .just, .justHarmonicSeventh:
             // One explicitly chosen chromatic extension of 5-limit major/minor scales.
             let ratios: [Double] = [1.0, 16.0/15, 9.0/8, 6.0/5, 5.0/4, 4.0/3,
-                          45.0/32, 3.0/2, 8.0/5, 5.0/3, 9.0/5, 15.0/8]
+                          45.0/32, 3.0/2, 8.0/5, 5.0/3, self == .justHarmonicSeventh ? 7.0/4 : 9.0/5, 15.0/8]
             return 1200 * log2(ratios[pitchClass]) - Double(pitchClass) * 100
         case .pythagorean, .quarterComma:
             // C root: E♭–B♭–F–C–G–D–A–E–B–F♯–C♯–G♯ (−3...8 fifths).

@@ -67,6 +67,29 @@ riippumattomuuden, pitkän tauon, leikkautumisen, kohinan ja hiljaisuuden.
 10 minuutin stereo-hiljaisuus testaa suoratoiston muistirajaa. Se EI ole
 tunnin mikrofonitallennus tai raskaan lauluaineiston suorituskykytesti.
 
+## iOS-viite (ios-android-lab-10-v2)
+
+`ios_reference.py` on NumPy-portti sovelluksen Swift-luokasta
+`Choir Master/RecordingPitchAnalysis.swift` (versio ios-android-lab-10-v2;
+v2 nollaa jatkuvuuden, kun luotettavien pisteiden väli ylittää
+blockSeconds-arvon). `ios_continuity_study.py` ajaa synteettiset
+jatkuvuus- ja segmenttitapaukset ja kirjoittaa `IOS_CONTINUITY_STUDY.json`:
+
+```sh
+.venv/bin/python -m unittest discover -s tests -v   # sisältää tests/test_ios_reference.py
+.venv/bin/python ios_continuity_study.py
+```
+
+Synteettisessä vertailussa 5 sekunnin tauko säilytti yhden jakson ja
+32 sekunnin tauko tuotti kaksi. Nollausehto koskee hyväksyttyjen käyräpisteiden
+väliä. 15 sekunnin analyysilohko voi sisältää hyväksyttyjä havaintoja tauon
+läheltä, joten raakaäänen tauon pituudelle ei ole kiinteää 30 sekunnin rajaa.
+
+PRACTICE-poissulku ohittaa päällekkäiset havaintoikkunat. Analyysilohko voi
+silti tuottaa pisteen ympäröivistä havainnoista, jos niiden määrä ja
+luotettavuus riittävät. Lyhyen poissulun ei siksi tarvitse näkyä käyrässä
+aukkona. Synteettisen kokeen tulokset eivät mittaa oikean kuoron tarkkuutta.
+
 ## Avoimet validointitarpeet
 
 - Aito kuoro, vibrato, epäharmonisuus, puuttuva perussävel, kaiku ja huoneääni.

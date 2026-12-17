@@ -3,7 +3,7 @@ import Foundation
 enum NoteNaming {
     static func pitchClasses(international: Bool, temperament: Temperament = .equal, root: Int = 0) -> [String] {
         var names = international ? ["C","C♯","D","E♭","E","F","F♯","G","G♯","A","B♭","B"] : ["C","C♯","D","Es","E","F","Fis","G","Gis","A","B","H"]
-        if temperament == .just {
+        if temperament.isJust {
             // Spell the explicitly chosen 5-limit chromatic extension as scale intervals.
             let rootFifth = (-3...8).first { (($0 * 7) % 12 + 12) % 12 == root }!
             let rootLetter = (rootFifth * 4 % 7 + 7) % 7

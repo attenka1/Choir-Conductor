@@ -13,6 +13,15 @@ for root in 0..<12 {
     }
     near(Temperament.just.frequency(note: tonic + 3, a4: 442, root: root) / Temperament.just.frequency(note: tonic, a4: 442, root: root), 1.2)
     near(Temperament.just.frequency(note: tonic + 7, a4: 442, root: root) / Temperament.just.frequency(note: tonic, a4: 442, root: root), 1.5)
+    for (system, expectedSeventh) in [(Temperament.just, 9.0 / 5), (.justHarmonicSeventh, 7.0 / 4)] {
+        let fundamental = system.frequency(note: tonic, a4: 442, root: root)
+        near(system.frequency(note: tonic + 10, a4: 442, root: root) / fundamental, expectedSeventh)
+        for interval in [0.0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11] {
+            let original = Temperament.just.frequency(note: tonic + interval, a4: 442, root: root)
+                / Temperament.just.frequency(note: tonic, a4: 442, root: root)
+            near(system.frequency(note: tonic + interval, a4: 442, root: root) / fundamental, original)
+        }
+    }
     // Published characteristic major-third sizes; independent of A4 normalization.
     func thirdCents(_ system: Temperament) -> Double {
         1200 * log2(system.frequency(note: tonic + 4, a4: 442, root: root) / system.frequency(note: tonic, a4: 442, root: root))
@@ -31,4 +40,4 @@ for root in 0..<12 {
     near(Temperament.quarterComma.frequency(note: tonic + 4, a4: 442, root: root) / Temperament.quarterComma.frequency(note: tonic, a4: 442, root: root), 1.25)
 }
 near(Temperament.equal.frequency(note: 69.5, a4: 442, root: 0) / 442, pow(2, 1.0 / 24))
-print("PASS: A4 anchor, octaves, pure fifths, meantone thirds, 24-EDO across all roots")
+print("PASS: A4 anchor, octaves, pure fifths, 9:5 and 7:4 septims, meantone thirds, 24-EDO across all roots")

@@ -1,0 +1,127 @@
+{
+  "version": "ios-android-lab-10-v2",
+  "sample_rate": 22050,
+  "experimental": true,
+  "real_choir_validated": false,
+  "results": [
+    {
+      "case": "stable",
+      "points": 8,
+      "coverage": 1.0,
+      "segments": 1,
+      "median_error_cents": 0.10384278616433207,
+      "p95_error_cents": 0.14523254868222749,
+      "maximum_error_cents": 0.14941933653557982,
+      "reasons": [
+        "OK"
+      ],
+      "passed": true,
+      "runtime_seconds": 0.402783709
+    },
+    {
+      "case": "fall30",
+      "points": 8,
+      "coverage": 1.0,
+      "segments": 1,
+      "median_error_cents": 0.5826847513989719,
+      "p95_error_cents": 0.8367164593900049,
+      "maximum_error_cents": 0.8435927830861374,
+      "reasons": [
+        "OK"
+      ],
+      "passed": true,
+      "runtime_seconds": 0.45843145800000007
+    },
+    {
+      "case": "fall120",
+      "points": 8,
+      "coverage": 1.0,
+      "segments": 1,
+      "median_error_cents": 1.9959192548553482,
+      "p95_error_cents": 2.9658351311389284,
+      "maximum_error_cents": 2.990935048775242,
+      "reasons": [
+        "OK"
+      ],
+      "passed": true,
+      "runtime_seconds": 0.48461525000000005
+    },
+    {
+      "case": "gap32",
+      "points": 21,
+      "coverage": 0.5714285714285714,
+      "segments": 2,
+      "median_error_cents": 0.24440881431227268,
+      "p95_error_cents": 0.5137516276621487,
+      "maximum_error_cents": 0.524142515717898,
+      "reasons": [
+        "OK",
+        "SILENCE",
+        "SUPPORT"
+      ],
+      "gap_reset_verified": true,
+      "passed": true,
+      "runtime_seconds": 0.40277637499999974
+    },
+    {
+      "case": "gap5",
+      "points": 8,
+      "coverage": 0.875,
+      "segments": 1,
+      "median_error_cents": 30.025869215370424,
+      "p95_error_cents": 37.65507315335435,
+      "maximum_error_cents": 38.54974144304743,
+      "reasons": [
+        "OK",
+        "SUPPORT"
+      ],
+      "continuity_clamped": true,
+      "passed": true,
+      "runtime_seconds": 0.3612510000000002
+    },
+    {
+      "case": "practice",
+      "points": 8,
+      "coverage": 0.625,
+      "segments": 1,
+      "median_error_cents": 0.17114678626422375,
+      "p95_error_cents": 0.17227224396638122,
+      "maximum_error_cents": 0.17250462642228825,
+      "reasons": [
+        "OK",
+        "PRACTICE"
+      ],
+      "practice_points": 3,
+      "passed": true,
+      "runtime_seconds": 0.17032879200000028
+    },
+    {
+      "case": "clipped",
+      "points": 8,
+      "coverage": 0.0,
+      "segments": 0,
+      "median_error_cents": null,
+      "p95_error_cents": null,
+      "maximum_error_cents": null,
+      "reasons": [
+        "CLIPPED"
+      ],
+      "passed": true,
+      "runtime_seconds": 0.04620949999999979
+    },
+    {
+      "case": "antiphase",
+      "points": 8,
+      "coverage": 1.0,
+      "segments": 1,
+      "median_error_cents": 0.16242348105588178,
+      "p95_error_cents": 0.16314660314331525,
+      "maximum_error_cents": 0.16321225457471655,
+      "reasons": [
+        "OK"
+      ],
+      "passed": true,
+      "runtime_seconds": 0.5126893749999999
+    }
+  ]
+}

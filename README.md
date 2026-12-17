@@ -103,6 +103,8 @@ Tarkasta äänestä mitattiin 4 505 yhdistelmää 44,1 kHz:n ulostulossa ja 391 
 
 iOS Simulator -käännös onnistui. Simulaattorissa tarkistettiin äänen lähteen vaihto, jatkuva C3 → E3 -ääni metronomin käydessä ja Hiljennä kaikki. Kuuden sekunnin sointi, pehmeä pysäytys ja nopeiden vaihtojen peruutus läpäisivät offline-testit. Ääntä ei kuunneltu eikä iPhonen ääniulostuloa mitattu. Oikealla iPhonella tulee vielä tarkistaa sävelkorkeus riippumattomalla mittarilla, äänen miellyttävyys, katkaisujen pehmeys ja käytetyt kaiutin-/kuuloke-/Bluetooth-reitit.
 
+**Luonnonvire (7:4-septimi)** käyttää pohjasävelen pieneen septimiin suhdetta 7:4. Muut suhteet ovat samat kuin Luonnonvire-valinnassa, jossa pieni septimi on 9:5. A4 pysyy valitussa taajuudessa. Esimerkiksi A-pohjalla ja A4 = 442 Hz:llä G5 on 773,50 Hz, noin 31,2 senttiä tasavireistä G5:tä matalampi.
+
 ## Tallennetut aloitussoinnut
 
 Pääruudun **Soinnut** avaa nimettyjen sointujen listan. **Valitse sävelet koskettimistolla** palauttaa pianotilan, hiljentää aiemman äänenannon ja kytkee Pidon päälle. Valitse sävelet yksi kerrallaan tai monikosketuksella, avaa Soinnut uudelleen, anna nimi ja tallenna. Jokainen muistipaikka sisältää sävelet, viritysjärjestelmän, pohjasävelen, A4-tason ja 12/24-asteikon. Viritysäänen lähdettä, tempoa tai tahtilajia ei tallenneta sointuun.
@@ -182,3 +184,39 @@ korjattiin eksplisiittisellä nonisolated-deinitillä. Käyttöliittymää ei ta
 visuaalisesti eikä analyysiä validoitu fyysisellä iPhonella.
 
 [Testien uusinta](Tests/RecordingAnalysisChecks/README.md).
+
+## Äänitiedoston tuonti
+
+Äänitys → **Tuo äänitiedosto** avaa Tiedostot-valitsimen. Valittu äänite
+kopioidaan sovelluksen tallenneluetteloon alkuperäisessä muodossa, ja sen analyysi
+avautuu automaattisesti. Lähdetiedostoa ei muuteta. Tuonti ei tarvitse mikrofonilupaa.
+Tuettua aineistoa ovat järjestelmän dekoodaamat M4A-, WAV-, MP3-, AIFF-, CAF-,
+FLAC- ja AAC-äänitteet: mono/stereo, 8–192 kHz, enintään kaksi tuntia.
+Alle 15 sekunnin äänitteen voi tuoda ja kuunnella, mutta käyrä tarvitsee
+vähintään 15 sekuntia. Vanhojen M4A-tallenteiden tiedostopolut säilyvät.
+
+## Mikrofonivalinta, WAV ja stereovienti
+
+Äänitys-näkymässä **Päivitä mikrofoniluettelo** näyttää iOS:n tarjoamat tulot,
+myös yhteensopivat USB-mikrofonit. Sama valinta koskee äänitystä ja
+viritysmittaria. Valittu reitti tarkistetaan kuuntelun alkaessa. WAV-valinta
+tallentaa 16-bittistä PCM-ääntä laitteen näytetaajuudella, enintään kaksi
+kanavaa. Kanavamittarit näyttävät huiput ja varoittavat lähellä
+leikkautumista. Suurella näytetaajuudella WAVin tiedostokokoraja voi
+lyhentää kahden tunnin enimmäiskestoa.
+
+Tallenteiden ja harjoitteluäänien ulostuloksi voi erikseen valita iPhonen
+kaiuttimen. Oletus seuraa iOS:n reititystä. Äänityksen ja viritysmittarin
+yhteinen istunto käyttää iOS:n valitsemaa ulostuloa.
+
+Monotallenteen valikosta voi valmistella erillisen stereo-WAV-kopion.
+Molempiin kanaviin tulee sama ääni. Valmistelun ja äänitiedoston tuonnin
+eteneminen näkyy tallennenäkymässä, ja toiminnon voi perua. Tuonti
+säilyttää alkuperäisen tiedostomuodon ja tarkistaa koko ääniraidan ennen
+sen lisäämistä kirjastoon. Yhden tuontitiedoston kokoraja on 8 GiB.
+Jos tiedostopalvelu ei etene 30 sekuntiin, tuonti aikakatkaistaan.
+
+Uusiin tallenteisiin merkitään sovelluksen piano-, viritysääni- ja
+metronomijaksot. Analyysi ohittaa niiden kanssa päällekkäiset havainnot.
+Vanhojen ja tuotujen tallenteiden yhteydessä näytetään varoitus, koska
+niiden harjoitteluäänten ajoitusta ei tunneta.

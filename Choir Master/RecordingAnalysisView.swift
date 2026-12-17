@@ -9,7 +9,7 @@ import Combine
     private var requestID = UUID()
     private var worker: Task<RecordingAnalysisResult, Error>?
 
-    func load(source: URL, a4: Double) async {
+    func load(source: URL, a4: Double, excluded: [ClosedRange<Double>]) async {
         worker?.cancel()
         requestID = UUID()
         let request = requestID
@@ -18,7 +18,7 @@ import Combine
         error = nil
         let worker = Task.detached(priority: .utility) {
             var reported = -1
-            return try RecordingAnalysisStore(source: source).resolve(a4: a4) { [weak self] fraction in
+            return try RecordingAnalysisStore(source: source, excluded: excluded).resolve(a4: a4) { [weak self] fraction in
                 let percent = Int(fraction * 100)
                 guard percent != reported else { return }
                 reported = percent
@@ -105,8 +105,12 @@ struct RecordingAnalysisView: View {
                             Text(analysisText("Käyrä yhdistää kaikki tallenteen äänet. Se ei erottele stemmoja eikä mittaa luonnonvireisen soinnun puhtautta. 100 sentin taitto ja tasoitus voivat peittää nopean tai suuren muutoksen."))
                             Text(analysisText("Vertailu A4 = %@ Hz, tasavireinen asteikko.",
                                 a4.formatted(.number.precision(.fractionLength(0...2)))))
-                            Text(analysisText("Kokeellinen arvio yhteisestä säveltasosta. Säveltasossa on 100 sentin monitulkintaisuus. Käyrä käyttää 15 sekunnin jaksoja ja kahden sekunnin askelta, ja muutos rajataan 12 senttiin pistettä kohti. Epävarmat kohdat näkyvät aukkoina."))
-                            Text(analysisText("Tallenteiden piano- ja metronomiäänten ajankohtia ei ole kirjattu. Kaiuttimesta tallentuneet harjoitteluäänet voivat vaikuttaa tulokseen."))
+                            Text(analysisText("Kokeellinen arvio yhteisestä säveltasosta. Säveltasossa on 100 sentin monitulkintaisuus. Käyrä käyttää 15 sekunnin jaksoja ja kahden sekunnin askelta, ja muutos rajataan 12 senttiin pistettä kohti. Epävarmat kohdat näkyvät aukkoina. Lyhyt tauko voi jäädä saman analyysilohkon sisään ja säilyttää käyrän jatkuvuuden."))
+                            if item.practiceSpans == nil {
+                                Text(analysisText("Tallenteiden piano- ja metronomiäänten ajankohtia ei ole kirjattu. Kaiuttimesta tallentuneet harjoitteluäänet voivat vaikuttaa tulokseen."))
+                            } else if item.practiceSpans?.isEmpty == false {
+                                Text(analysisText("Harjoitteluäänien kanssa päällekkäiset havainnot ohitetaan. Käyrä voi jatkua lyhyen poissulun yli, jos samassa 15 sekunnin lohkossa on riittävästi muita havaintoja."))
+                            }
                         }
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -136,7 +140,8 @@ struct RecordingAnalysisView: View {
                     }
                 }
             }
-            .task(id: attempt) { await model.load(source: manager.url(item), a4: a4) }
+            .task(id: attempt) { await model.load(source: manager.url(item), a4: a4,
+                                 excluded: (item.practiceSpans ?? []).sorted { $0.start < $1.start }.map { $0.start...$0.end }) }
             .onReceive(timer) { _ in
                 if !dragging, manager.playing == item.id { position = manager.playbackPosition }
             }

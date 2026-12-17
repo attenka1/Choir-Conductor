@@ -123,3 +123,35 @@ repon sisältä ajettuna. Tag v1.0.1-rc.1 merkitsee julkaisuehdokasta.
 Suositus: seuraavaksi allekirjoitettu arkisto ja TestFlight fyysiselle iPhonelle.
 Julkista App Store -julkaisua ennen tarvitaan edellä luetellut mikrofonin,
 Bluetoothin, vertailuäänen, mainosten ja käyttöliittymän laitetarkistukset.
+
+## Äänitiedoston tuonti 16.11.2026
+
+Tallennenäkymässä on Tiedostot-valitsin ja tuonnin tilailmaisin. Security-scoped
+luku ja tiedostokoordinointi tehdään taustalla. Alkuperäistä ei muunneta tai
+poisteta: kopio validoidaan AVAudioFile-dekooderilla ja siirretään UUID-nimiseen
+paikalliseen tiedostoon. Hakemistoon tallennetaan myös alkuperäinen tiedostopääte;
+vanha indeksi ilman päätettä luetaan M4A-muodossa. Vain tunnetut päätteet sallitaan.
+Validoitu kopio julkaistaan luetteloon vasta atomisen indeksitallennuksen jälkeen.
+Virhe tai peruutus poistaa kopion ja väliaikaistiedoston. Taustalle siirtyminen
+peruu tuonnin. Analyysi avataan onnistumisen jälkeen automaattisesti.
+
+21 XCTest-testiä läpäisi iOS 18.5 -simulaattorissa. Uudet testit kattavat stereo-WAV:n
+tuonnin ja analyysin, M4A:n muuttumattoman kopioinnin, uudelleen avaamisen ja
+poiston, vanhan indeksin yhteensopivuuden, virheellisen tiedoston, peruutuksen ja
+indeksitallennuksen epäonnistumisen siivouksen. Lokalisaatio- ja erillinen
+RecordingStore-tarkistus läpäisivät. Fyysistä Tiedostot/iCloud-valitsimen käyttöä
+ei ole testattu. Tämä lisäys ei sisälly aiempaan v1.0.1-rc.1-tagiin.
+
+## Mikrofonivalinta ja tallennusparannukset 9.12.2026
+
+iPhone 18 Pro / iOS 27.2 -simulaattorissa 22 XCTest-testiä läpäisi.
+Stereoviennin testi vertaa molempien kanavien näytteitä monoalkuperäiseen
+ja tarkistaa tiedoston säilymisen muuttumattomana. Analyysitesti tarkistaa,
+että harjoitteluäänten ajoitustieto mitätöi välimuistin ja että merkityltä
+aikaväliltä ei hyväksytä säveltason havaintoja. Erillinen analyysitesti ja
+lokalisaatiotarkistus läpäisivät.
+
+Fyysisellä iPhonella testattavia kohtia ovat USB-laitteen reitin
+varmistuminen, kanavamäärän ja näytetaajuuden valinta, mittarien lukemat
+sekä kaiutinohjaus eri kuuloke- ja USB-reiteillä. Ogg-tuonti ja suora
+USB-kuulokeulostulon valinta eivät kuulu tähän toteutukseen.
