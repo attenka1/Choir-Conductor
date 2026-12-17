@@ -24,6 +24,7 @@
 /* Begin PBXFileReference section */
 		000000000000000000000120 /* Choir Master.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Choir Master.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A100000000000000000000001 /* ChoirMasterTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = ChoirMasterTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D100000000000000000000001 /* ChoirMasterUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = ChoirMasterUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -35,6 +36,11 @@
 		A100000000000000000000002 /* Choir MasterTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "Choir MasterTests";
+			sourceTree = "<group>";
+		};
+		D100000000000000000000002 /* ChoirMasterUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "ChoirMasterUITests";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -52,6 +58,11 @@
 			files = (
 			);
 		};
+		D100000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -60,6 +71,7 @@
 			children = (
 				000000000000000000000010 /* Choir Master */,
 				A100000000000000000000002 /* Choir MasterTests */,
+				D100000000000000000000002 /* ChoirMasterUITests */,
 				000000000000000000000020 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -69,6 +81,7 @@
 			children = (
 				000000000000000000000120 /* Choir Master.app */,
 				A100000000000000000000001 /* ChoirMasterTests.xctest */,
+				D100000000000000000000001 /* ChoirMasterUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -118,6 +131,27 @@
 			productName = ChoirMasterTests;
 			productReference = A100000000000000000000001 /* ChoirMasterTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D100000000000000000000003 /* ChoirMasterUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D100000000000000000000004 /* Build configuration list for PBXNativeTarget "ChoirMasterUITests" */;
+			buildPhases = (
+				D100000000000000000000005 /* Sources */,
+				D100000000000000000000006 /* Frameworks */,
+				D100000000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D10000000000000000000000A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D100000000000000000000002 /* ChoirMasterUITests */,
+			);
+			name = ChoirMasterUITests;
+			productName = ChoirMasterUITests;
+			productReference = D100000000000000000000001 /* ChoirMasterUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -184,6 +218,7 @@
 			targets = (
 				000000000000000100000000 /* Choir Master */,
 				A100000000000000000000003 /* ChoirMasterTests */,
+				D100000000000000000000003 /* ChoirMasterUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -195,6 +230,11 @@
 			);
 		};
 		A100000000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		D100000000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -212,10 +252,20 @@
 			files = (
 			);
 		};
+		D100000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
 		A10000000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000100000000 /* Choir Master */;
+			targetProxy = A10000000000000000000000B /* PBXContainerItemProxy */;
+		};
+		D10000000000000000000000A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 000000000000000100000000 /* Choir Master */;
 			targetProxy = A10000000000000000000000B /* PBXContainerItemProxy */;
@@ -360,7 +410,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = XN792Q268W;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
@@ -383,7 +433,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -409,7 +459,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = XN792Q268W;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
@@ -432,7 +482,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -471,6 +521,23 @@
 			};
 			name = Debug;
 		};
+		D100000000000000000000008 /* Debug configuration for PBXNativeTarget "ChoirMasterUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = XN792Q268W;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atte.tenkanen.ChoirConductor.UITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "Choir Master";
+			};
+			name = Debug;
+		};
 		A100000000000000000000009 /* Release configuration for PBXNativeTarget "ChoirMasterTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -486,6 +553,23 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Choir Master.app/Choir Master";
+			};
+			name = Release;
+		};
+		D100000000000000000000009 /* Release configuration for PBXNativeTarget "ChoirMasterUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = XN792Q268W;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atte.tenkanen.ChoirConductor.UITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "Choir Master";
 			};
 			name = Release;
 		};
@@ -513,6 +597,14 @@
 			buildConfigurations = (
 				A100000000000000000000008 /* Debug configuration for PBXNativeTarget "ChoirMasterTests" */,
 				A100000000000000000000009 /* Release configuration for PBXNativeTarget "ChoirMasterTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		D100000000000000000000004 /* Build configuration list for PBXNativeTarget "ChoirMasterUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D100000000000000000000008 /* Debug configuration for PBXNativeTarget "ChoirMasterUITests" */,
+				D100000000000000000000009 /* Release configuration for PBXNativeTarget "ChoirMasterUITests" */,
 			);
 			defaultConfigurationName = Release;
 		};

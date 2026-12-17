@@ -98,12 +98,12 @@ struct ContentView: View {
                 Button { meterSelection = MeterSelection(numerator: true) } label: {
                     Text("\(model.meter)").font(.title2.monospacedDigit()).frame(minWidth: 52, minHeight: 44)
                         .background(Color.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                }.accessibilityLabel(T("Osoittaja"))
+                }.accessibilityLabel(T("Osoittaja")).accessibilityIdentifier("metronome.meter.numerator")
                 Text("/").font(.title2).foregroundStyle(.secondary)
                 Button { meterSelection = MeterSelection(numerator: false) } label: {
                     Text("\(model.denominator)").font(.title2.monospacedDigit()).frame(minWidth: 52, minHeight: 44)
                         .background(Color.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                }.accessibilityLabel(T("Nimittäjä"))
+                }.accessibilityLabel(T("Nimittäjä")).accessibilityIdentifier("metronome.meter.denominator")
                 }.environment(\.layoutDirection, .leftToRight)
             }
             if model.isSixEight {
@@ -132,6 +132,7 @@ struct ContentView: View {
                 .font(compact ? .subheadline.bold() : .title3.bold()).frame(maxWidth: .infinity).frame(height: compact ? 44 : 52)
         }
         .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier("metronome.startStop")
         .buttonBorderShape(.roundedRectangle(radius: 12))
         .overlay {
             if lit {
