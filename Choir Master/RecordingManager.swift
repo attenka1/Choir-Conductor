@@ -434,9 +434,10 @@ import os
     func playRecording(_ item: RehearsalRecording, at seconds: Double = 0) {
         guard !recording, !requestingPermission, recordings.contains(where: { $0.id == item.id }),
               seconds.isFinite else { return }
+        error = nil
         stopPlayback(); prepareSession?()
         do {
-            try session.begin(.playback)
+            try session.begin(.playback, userInitiated: true)
             let newPlayer = try AVAudioPlayer(contentsOf: url(item)); newPlayer.delegate = self
             newPlayer.currentTime = min(newPlayer.duration, max(0, seconds))
             guard newPlayer.play() else { throw CocoaError(.fileReadUnknown) }

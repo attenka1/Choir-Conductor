@@ -49,3 +49,6 @@
 "Valo" = "Light";
 "Ääni + valo" = "Sound + light";
 "Metronomin ulostulo" = "Metronome output";
+
+"Äänentoisto keskeytyi. Käynnistä kuuntelu uudelleen, kun muu ääntä käyttävä toiminto on päättynyt." = "Audio was interrupted. Start playback again when the other audio activity has ended.";
+"Lopeta viritysmittarin kuuntelu ennen tallenteen toistoa tai äänitystä." = "Stop the tuner before playing or recording audio.";

@@ -328,6 +328,104 @@ private actor ImportGate {
         XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
     }
 
+    private func withConductorModel(_ check: (ConductorModel) -> Void) {
+        let domain = Bundle.main.bundleIdentifier!
+        let previous = UserDefaults.standard.persistentDomain(forName: domain) ?? [:]
+        let model = ConductorModel()
+        defer {
+            model.stopAll()
+            UserDefaults.standard.setPersistentDomain(previous, forName: domain)
+        }
+        check(model)
+    }
+
+    func testCompoundRoundTripsFromDotted80_96_100() {
+        withConductorModel { model in
+            model.meter = 6; model.denominator = 8
+            model.compound = true
+            let cases = [(original: 80, converted: 240, restored: 80),
+                         (original: 96, converted: 240, restored: 96),
+                         (original: 100, converted: 240, restored: 100)]
+            for test in cases {
+                model.setTempo(test.original)
+                model.setCompound(false)
+                XCTAssertEqual(model.tempo, test.converted, "Dotted \(test.original) to eighths")
+                model.setCompound(true)
+                XCTAssertEqual(model.tempo, test.restored, "Restore dotted \(test.original)")
+            }
+        }
+    }
+
+    func testCompoundRoundTripsFromEighth80_96_100() {
+        withConductorModel { model in
+            model.meter = 6; model.denominator = 8
+            model.compound = false
+            let cases = [(original: 80, converted: 30, restored: 80),
+                         (original: 96, converted: 32, restored: 96),
+                         (original: 100, converted: 33, restored: 100)]
+            for test in cases {
+                model.setTempo(test.original)
+                model.setCompound(true)
+                XCTAssertEqual(model.tempo, test.converted, "Eighth \(test.original) to dotted")
+                model.setCompound(false)
+                XCTAssertEqual(model.tempo, test.restored, "Restore eighth \(test.original)")
+            }
+        }
+    }
+
+    func testCompoundReturnDoesNotOverrideANewTempo() {
+        withConductorModel { model in
+            model.meter = 6; model.denominator = 8; model.compound = true
+            model.setTempo(96)
+            model.setCompound(false)
+            XCTAssertEqual(model.tempo, 240)
+            model.setTempo(180)
+            model.setCompound(true)
+            XCTAssertEqual(model.tempo, 60)
+        }
+    }
+
+    func testTunerReferenceStopRestoresPianoMode() {
+        withConductorModel { model in
+            model.soundMode = .piano
+            model.playTunerReference(69)
+            XCTAssertEqual(model.soundMode, .reference)
+            XCTAssertTrue(model.sounding.contains(69))
+            model.playTunerReference(72) // Changing the note must retain the original mode.
+            model.stopTunerReference() // The callback used on toggle-off and TunerView disappearance.
+            XCTAssertEqual(model.soundMode, .piano)
+            XCTAssertTrue(model.sounding.isEmpty)
+            model.stopTunerReference()
+            XCTAssertEqual(model.soundMode, .piano)
+        }
+    }
+
+    func testTunerClosePreservesMainReferenceMode() {
+        withConductorModel { model in
+            model.soundMode = .reference
+            model.playTunerReference(69)
+            XCTAssertTrue(model.sounding.contains(69))
+            model.stopTunerReference()
+            XCTAssertEqual(model.soundMode, .reference)
+            model.silencePiano() // Main-screen Silence All does not force piano mode.
+            XCTAssertEqual(model.soundMode, .reference)
+            model.stopTunerReference() // Also preserve the mode if no tuner tone was started.
+            XCTAssertEqual(model.soundMode, .reference)
+        }
+    }
+
+    func testInitializationShowsBothAudioAndChordErrors() {
+        let audioFailure = NSError(domain: "InitializationTest", code: 1,
+                                   userInfo: [NSLocalizedDescriptionKey: "Audio initialization failed"])
+        let chordFailure = NSError(domain: "InitializationTest", code: 2,
+                                   userInfo: [NSLocalizedDescriptionKey: "Chord loading failed"])
+        let model = ConductorModel(makeAudio: { _ in throw audioFailure },
+                                   loadChords: { _ in throw chordFailure })
+        defer { model.stopAll() }
+        XCTAssertTrue(model.error?.contains("Audio initialization failed") == true)
+        XCTAssertTrue(model.error?.contains("Chord loading failed") == true)
+    }
+
     func testAdsCannotManageSessionOrPlayAudio() {
         AdsConsent.configureAudioPolicy()
         XCTAssertTrue(MobileAds.shared.audioVideoManager.isAudioSessionApplicationManaged)

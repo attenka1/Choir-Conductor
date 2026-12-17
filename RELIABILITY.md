@@ -155,3 +155,19 @@ Fyysisellä iPhonella testattavia kohtia ovat USB-laitteen reitin
 varmistuminen, kanavamäärän ja näytetaajuuden valinta, mittarien lukemat
 sekä kaiutinohjaus eri kuuloke- ja USB-reiteillä. Ogg-tuonti ja suora
 USB-kuulokeulostulon valinta eivät kuulu tähän toteutukseen.
+
+## Tuodun tallenteen toiston keskeytystilan korjaus 16.11.2026
+
+Äänisession keskeytystila saattoi jäädä päälle ilman vastaavaa loppuilmoitusta.
+Tällöin tallenteen Kuuntele-painallus hylättiin CocoaError.userCancelled-virheellä
+("Toiminto kumottiin"). Käyttäjän nimenomainen toistopyyntö yrittää nyt aktivoida
+session uudelleen. Taustalla tehtävät aloitukset eivät ohita keskeytystilaa, ja
+iOS voi edelleen hylätä aktivoinnin, jos esimerkiksi puhelu estää sen.
+Myöhäinen keskeytyksen loppuilmoitus ei enää hävitä jo uudelleen aktivoidun
+session aktiivisuustietoa. Tallenteen toiston valmistelu pysäyttää myös virittimen,
+ja sessiokonflikteilla on omat kuvaavat virheilmoitukset.
+
+Regressiotestit kattavat puuttuvan loppuilmoituksen, myöhäisen loppuilmoituksen,
+iOS-aktivoinnin epäonnistumisen ja tuodun WAV-tallenteen oikean AVAudioPlayer-toiston
+keskeytyksen jälkeen. Korjaus on paikallinen; käyttäjän laitteella havaittua
+ilmoitusjärjestystä ei ole tallennettu tai vahvistettu lokista.

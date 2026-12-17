@@ -49,3 +49,6 @@
 "Valo" = "Valo";
 "Ääni + valo" = "Ääni + valo";
 "Metronomin ulostulo" = "Metronomin ulostulo";
+
+"Äänentoisto keskeytyi. Käynnistä kuuntelu uudelleen, kun muu ääntä käyttävä toiminto on päättynyt." = "Äänentoisto keskeytyi. Käynnistä kuuntelu uudelleen, kun muu ääntä käyttävä toiminto on päättynyt.";
+"Lopeta viritysmittarin kuuntelu ennen tallenteen toistoa tai äänitystä." = "Lopeta viritysmittarin kuuntelu ennen tallenteen toistoa tai äänitystä.";
