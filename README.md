@@ -157,7 +157,7 @@ Projektissa on nyt `ChoirMasterTests`-testikohde, joka ajetaan jaetulla Choir Ma
 
 Tallenneluettelon **Analysoi säveltaso** avaa paikallisen jälkianalyysin myös
 aiemmin tallennetuille M4A-tiedostoille. Laskenta vastaa Androidin
-`android-lab-10`-menetelmää: 15 sekunnin jaksot, kahden sekunnin askel,
+`android-lab-11`-menetelmää: 15 sekunnin jaksot, kahden sekunnin askel,
 A4-asetukseen suhteutettu taso, 100 sentin monitulkintaisuus ja enintään
 12 sentin muutos pistettä kohti. Epävarmat havainnot ja pitkät tauot katkaisevat
 piirretyn käyrän. Lyhyt, alle 15 sekunnin tallenne näyttää ohjeen pidemmästä

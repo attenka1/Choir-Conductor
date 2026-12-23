@@ -9,6 +9,7 @@ import os
     @Published private(set) var importing = false
     @Published private(set) var importProgress: Double = 0
     @Published private(set) var nearClipping = false
+    @Published private(set) var lowSignal = false
     @Published private(set) var channelPeaks: [Float] = []
     @Published private(set) var inputName: String?
     @Published private(set) var preferredInputID = ""
@@ -83,6 +84,7 @@ import os
     var prepareSession: (() -> Void)?
     nonisolated static let maximumDuration: TimeInterval = 2 * 60 * 60
     private var recorder: AVAudioRecorder?
+    private let lowSignalTracker = LowSignalTracker()
     private var player: AVAudioPlayer?
     private var current: RehearsalRecording?
     private var timer: AnyCancellable?
@@ -194,6 +196,10 @@ import os
             recorder.updateMeters()
             self.channelPeaks = (0..<(self.current?.channelCount ?? 1)).map { recorder.peakPower(forChannel: $0) }
             if self.channelPeaks.contains(where: { $0 >= -0.5 }) { self.nearClipping = true }
+            if !self.channelPeaks.isEmpty {
+                self.lowSignalTracker.accept(peaks: self.channelPeaks, interval: 0.2)
+                self.lowSignal = self.lowSignalTracker.quiet
+            }
             if (try? self.session.verifyInputPreference()) == nil {
                 self.stop()
                 self.error = analysisText("Valittua mikrofonia ei saatu käyttöön.")
@@ -392,6 +398,8 @@ import os
             catch { newRecorder.stop(); throw error }
             channelPeaks = []
             nearClipping = false
+            lowSignalTracker.reset()
+            lowSignal = false
             item.channelCount = settings[AVNumberOfChannelsKey] as? Int
             inputName = audio.currentRoute.inputs.first?.portName
             current = item; recorder = newRecorder; elapsed = 0; recording = true
@@ -410,7 +418,7 @@ import os
         guard let recorder, var item = current else { return }
         let capturedDuration = max(recorder.currentTime, elapsed)
         self.recorder = nil; current = nil; recording = false
-        channelPeaks = []; inputName = nil
+        channelPeaks = []; inputName = nil; lowSignal = false
         recorder.stop()
         session.end(.recording)
         // currentTime can reset when a system interruption finishes the recorder.

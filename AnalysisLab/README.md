@@ -67,10 +67,10 @@ riippumattomuuden, pitkän tauon, leikkautumisen, kohinan ja hiljaisuuden.
 10 minuutin stereo-hiljaisuus testaa suoratoiston muistirajaa. Se EI ole
 tunnin mikrofonitallennus tai raskaan lauluaineiston suorituskykytesti.
 
-## iOS-viite (ios-android-lab-10-v2)
+## iOS-viite (ios-android-lab-11-v2)
 
 `ios_reference.py` on NumPy-portti sovelluksen Swift-luokasta
-`Choir Master/RecordingPitchAnalysis.swift` (versio ios-android-lab-10-v2;
+`Choir Master/RecordingPitchAnalysis.swift` (versio ios-android-lab-11-v2;
 v2 nollaa jatkuvuuden, kun luotettavien pisteiden väli ylittää
 blockSeconds-arvon). `ios_continuity_study.py` ajaa synteettiset
 jatkuvuus- ja segmenttitapaukset ja kirjoittaa `IOS_CONTINUITY_STUDY.json`:

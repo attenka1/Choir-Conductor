@@ -1,6 +1,6 @@
 # iOS recording pitch analysis checks
 
-The production Swift core is based on Android `android-lab-10`. iOS v2 resets
+The production Swift core is based on Android `android-lab-11` (8 cent neighbor agreement). iOS v2 resets
 the previous cents value when a new segment begins after a long gap; the Android
 reference retains it. Old iOS v1 caches are invalidated. The file entry point
 decodes existing AAC/M4A recordings as well as WAV fixtures. No audio session or

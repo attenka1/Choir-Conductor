@@ -37,6 +37,10 @@ struct RecordingView: View {
                         Label(analysisText("Äänitystaso lähellä leikkautumista"), systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.red)
                     }
+                    if manager.recording && manager.lowSignal {
+                        Label(analysisText("Äänitystaso on hyvin hiljainen"), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
                     Text(analysisText("Yhden tallenteen enimmäiskesto on 2 tuntia. Bluetooth-kuulokkeilla käytetään iPhonen mikrofonia, jotta toisto säilyy laadukkaana."))
                         .font(.caption).foregroundStyle(.secondary)
                     Text(T("Äänitys käyttää mikrofonia. Tallenteet säilyvät tässä iPhonessa. Taustalle siirtyminen lopettaa ja tallentaa äänityksen.")).font(.caption).foregroundStyle(.secondary)

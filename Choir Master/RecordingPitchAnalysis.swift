@@ -45,10 +45,10 @@ nonisolated func analysisCircle(_ a: Double, _ b: Double) -> Double {
     return (value + 100).truncatingRemainder(dividingBy: 100) - 50
 }
 
-/// Based on Android android-lab-10; v2 resets continuity after long gaps.
+/// Based on Android android-lab-11; v2 resets continuity after long gaps.
 /// FFT uses Accelerate's double-precision complex transform.
 nonisolated final class RecordingPitchAnalysis {
-    static let version = "ios-android-lab-10-v2"
+    static let version = "ios-android-lab-11-v2"
     private let rate: Int
     private let config: RecordingAnalysisConfig
     private let fft: FFTSetupD
@@ -190,8 +190,11 @@ nonisolated final class RecordingPitchAnalysis {
                       magnitude[k] >= threshold else { continue }
                 let frequency = instantaneous(k)
                 guard (config.minHz...config.maxHz).contains(frequency),
-                      abs(1200 * log2(max(instantaneous(k - 1), 1) / frequency)) < 3,
-                      abs(1200 * log2(max(instantaneous(k + 1), 1) / frequency)) < 3 else { continue }
+                      // Neighbor agreement: 8 cents (android-lab-11). Real choir audio with
+                      // vibrato and several singers per note broadens peaks; 3 cents rejected
+                      // valid partials on real recordings. 8 cents still rejects phase noise.
+                      abs(1200 * log2(max(instantaneous(k - 1), 1) / frequency)) < 8,
+                      abs(1200 * log2(max(instantaneous(k + 1), 1) / frequency)) < 8 else { continue }
                 partials.append(AnalysisPartial(time: time,
                     offset: analysisCircle(1200 * log2(frequency / config.a4), 0),
                     weight: sqrt(magnitude[k])))

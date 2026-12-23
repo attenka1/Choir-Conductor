@@ -1,4 +1,4 @@
-"""Synteettinen jatkuvuus- ja segmenttitutkimus iOS-viitteelle (ios-android-lab-10-v2).
+"""Synteettinen jatkuvuus- ja segmenttitutkimus iOS-viitteelle (ios-android-lab-11-v2).
 
 Ei oikean kuoron hyväksyntäväite. Aja AnalysisLab-hakemistossa:
     .venv/bin/python ios_continuity_study.py
@@ -107,7 +107,7 @@ def main():
         row["runtime_seconds"] = time.monotonic() - start
         results.append(row)
         print(row, flush=True)
-    payload = {"version": "ios-android-lab-10-v2", "sample_rate": RATE, "experimental": True,
+    payload = {"version": "ios-android-lab-11-v2", "sample_rate": RATE, "experimental": True,
                "real_choir_validated": False, "results": results}
     path = Path(__file__).with_name("IOS_CONTINUITY_STUDY.json")
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

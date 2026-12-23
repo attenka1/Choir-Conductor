@@ -1,4 +1,4 @@
-"""Yksikkötestit iOS-viiteportille (ios-android-lab-10-v2)."""
+"""Yksikkötestit iOS-viiteportille (ios-android-lab-11-v2)."""
 import unittest
 
 import numpy as np

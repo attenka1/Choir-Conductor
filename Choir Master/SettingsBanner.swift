@@ -54,6 +54,9 @@ final class AdsConsent {
             startedSDK = true
             Self.configureAudioPolicy()
             await MobileAds.shared.start()
+            // The SDK may reset its audio policy during start(); re-apply so the
+            // app-managed session and mute guarantee hold after initialization too.
+            Self.configureAudioPolicy()
         }
         canRequestAds = ConsentInformation.shared.canRequestAds
     }

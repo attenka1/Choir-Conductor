@@ -426,9 +426,16 @@ private actor ImportGate {
         XCTAssertTrue(model.error?.contains("Chord loading failed") == true)
     }
 
-    func testAdsCannotManageSessionOrPlayAudio() {
+    func testAdsCannotManageSessionOrPlayAudio() async throws {
         AdsConsent.configureAudioPolicy()
         XCTAssertTrue(MobileAds.shared.audioVideoManager.isAudioSessionApplicationManaged)
+        // GAD can reset isApplicationMuted asynchronously around SDK activity, so the
+        // policy must hold when re-applied (production re-applies it after start()).
+        for _ in 0..<20 {
+            AdsConsent.configureAudioPolicy()
+            if MobileAds.shared.isApplicationMuted { return }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
         XCTAssertTrue(MobileAds.shared.isApplicationMuted)
     }
 
@@ -596,4 +603,43 @@ private actor ImportGate {
         XCTAssertGreaterThan(scroll.contentOffset.x, 0)
     }
 
+}
+
+final class LowSignalTrackerTests: XCTestCase {
+    func testFiveSecondsBelowMinus60dBFlagsQuiet() {
+        let tracker = LowSignalTracker()
+        for _ in 0..<24 { tracker.accept(peaks: [-70, -80], interval: 0.2) } // 4.8 s
+        XCTAssertFalse(tracker.quiet)
+        tracker.accept(peaks: [-61], interval: 0.2) // 5.0 s
+        XCTAssertTrue(tracker.quiet)
+    }
+
+    func testLoudPeakResetsAccumulation() {
+        let tracker = LowSignalTracker()
+        for _ in 0..<24 { tracker.accept(peaks: [-70], interval: 0.2) }
+        tracker.accept(peaks: [-10], interval: 0.2)
+        for _ in 0..<24 { tracker.accept(peaks: [-70], interval: 0.2) }
+        XCTAssertFalse(tracker.quiet)
+    }
+
+    func testAllChannelsMustBeQuiet() {
+        let tracker = LowSignalTracker()
+        for _ in 0..<30 { tracker.accept(peaks: [-70, -5], interval: 0.2) } // 6 s, one loud channel
+        XCTAssertFalse(tracker.quiet)
+    }
+
+    func testEmptyPeaksAndZeroIntervalIgnored() {
+        let tracker = LowSignalTracker()
+        tracker.accept(peaks: [], interval: 0.2)
+        tracker.accept(peaks: [-70], interval: 0)
+        XCTAssertFalse(tracker.quiet)
+    }
+
+    func testResetClearsQuiet() {
+        let tracker = LowSignalTracker()
+        for _ in 0..<25 { tracker.accept(peaks: [-70], interval: 0.2) }
+        XCTAssertTrue(tracker.quiet)
+        tracker.reset()
+        XCTAssertFalse(tracker.quiet)
+    }
 }

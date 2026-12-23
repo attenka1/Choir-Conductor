@@ -1,7 +1,7 @@
 """Python/NumPy-portti iOS-sovelluksen RecordingPitchAnalysis-luokasta.
 
 Tämä vastaa Swift-toteutusta Choir Master/RecordingPitchAnalysis.swift
-(versio ios-android-lab-10-v2, v2 nollaa jatkuvuuden yli blockSeconds-pituisten
+(versio ios-android-lab-11-v2, v2 nollaa jatkuvuuden yli blockSeconds-pituisten
 katkosten yli). Kokeellinen laboratoriotyökalu: ei validoitu oikealla kuoroaineistolla,
 ei yksittäisten laulajien päätelmiä. NumPy on vain laboratorio riippuvuus.
 """
@@ -11,7 +11,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-VERSION = "ios-android-lab-10-v2"
+VERSION = "ios-android-lab-11-v2"
 
 
 @dataclass(frozen=True)
@@ -177,9 +177,9 @@ class IOSPitchAnalysis:
                 frequency = self._instantaneous(k, phase)
                 if not cfg.min_hz <= frequency <= cfg.max_hz:
                     continue
-                if abs(1200 * log2(max(self._instantaneous(k - 1, phase), 1) / frequency)) >= 3:
+                if abs(1200 * log2(max(self._instantaneous(k - 1, phase), 1) / frequency)) >= 8:  # lab-11: 8 c
                     continue
-                if abs(1200 * log2(max(self._instantaneous(k + 1, phase), 1) / frequency)) >= 3:
+                if abs(1200 * log2(max(self._instantaneous(k + 1, phase), 1) / frequency)) >= 8:  # lab-11: 8 c
                     continue
                 self._partials.append((time, analysis_circle(1200 * log2(frequency / cfg.a4), 0.0),
                                        sqrt(float(magnitude[k]))))
