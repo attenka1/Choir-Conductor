@@ -50,3 +50,16 @@ for table, function in [('Tuner', 'tunerText'), ('Analysis', 'analysisText')]:
         for key in re.findall(function + r'\("([^"\\]*)"', path.read_text()):
             assert key in translations['en'], (path.name, table, key, 'unknown key')
 print('PASS: Finnish/English tuner and analysis tables, format placeholders and literal call sites')
+
+# Ternary call sites (T(condition ? "a" : "b")) are not matched by the direct
+# literal patterns above; validate every literal variant against its table.
+ternary_re = re.compile(r'\b(T|analysisText|tunerText)\(([^()]*\?[^()]*)\)')
+pairs = re.findall(r'("(?:[^"\\]|\\.)*") = ("(?:[^"\\]|\\.)*");', (app/'en.lproj'/'Tuner.strings').read_text())
+tuner_en = {json.loads(k): json.loads(v) for k, v in pairs}
+table_for = {'T': source, 'analysisText': translations['en'], 'tunerText': tuner_en}
+for path in app.glob('*.swift'):
+    for func, args in ternary_re.findall(path.read_text()):
+        for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', args):
+            key = json.loads('"' + lit + '"')
+            assert key in table_for[func], (path.name, func, key, 'unknown ternary key')
+print('PASS: ternary call-site literals resolve in their localization tables')
